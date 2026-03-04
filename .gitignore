@@ -1,0 +1,13 @@
+# PHP
+vendor/
+.env
+.env.local
+*.log
+error_log
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

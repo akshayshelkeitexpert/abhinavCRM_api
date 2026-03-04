@@ -1,0 +1,19 @@
+# PHP 8.x + Apache for Abhinav CRM API
+FROM php:8.2-apache
+
+RUN a2enmod rewrite headers
+
+# PDO MySQL
+RUN docker-php-ext-install pdo pdo_mysql
+
+# Document root: project root so /api/v1/ is served
+ENV APACHE_DOCUMENT_ROOT /var/www/html
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
+    && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+
+# Route /api/v1/* to v1/index.php (PATH_INFO for routing)
+# Context = repo root (v1 + docker)
+COPY docker/apache-api.conf /etc/apache2/conf-available/api.conf
+RUN a2enconf api
+
+EXPOSE 80

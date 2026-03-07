@@ -2,18 +2,27 @@
 
 // echo json_encode(__DIR__);
 
-require __DIR__.'/includes/header.php'; // live
-// include($_SERVER["DOCUMENT_ROOT"] . '/companies/tcds/cms_php/api/v1/includes/header.php'); // local
+require __DIR__.'/includes/header.php';
 
-//include($_SERVER["DOCUMENT_ROOT"] . '/companies/tcds/cms_php/api/v1/includes/header.php');
-
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit;
+}
 
 require url_config.'helper/statusCode.php';
 
 
 require url_config.'framework/InterceptSwitch.php';
-// echo json_encode('index 1');
 require url_config.'includes/Authorization.php';
+
+function getHeaderCaseInsensitive($headers, $name) {
+    if (!is_array($headers)) return null;
+    $name = strtolower($name);
+    foreach ($headers as $k => $v) {
+        if (strtolower($k) === $name) return $v;
+    }
+    return null;
+}
 // echo json_encode('index 2');
 // 
 // sleep(15);
@@ -22,8 +31,8 @@ require url_config.'includes/Authorization.php';
 
 class main
 {
+    private $response;
 
-    //hello class
     function __construct()
     {
         $this->api();
@@ -32,10 +41,10 @@ class main
     private function api()
     {
         $headers = getallheaders();
-        // get all headers and check the authorization 
-        
+        if (!is_array($headers)) $headers = [];
+        $commtextVal = getHeaderCaseInsensitive($headers, 'Commtext');
 
-        if (isset($headers['Commtext']) && $headers['Commtext'] == commtext) {
+        if ($commtextVal !== null && $commtextVal == commtext) {
             try {
                 
                 // local server (fallback to REQUEST_URI when PATH_INFO not set, e.g. some Docker/Apache)
@@ -44,6 +53,15 @@ class main
                     : (isset($_SERVER['REQUEST_URI']) ? parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) : '');
                 if (preg_match('#^/api/v1(.*)$#', $requested_url, $m)) {
                     $requested_url = $m[1] === '' ? '/' : $m[1];
+                }
+                if (preg_match('#/index\.php(.*)$#', $requested_url, $m)) {
+                    $requested_url = $m[1] === '' ? '/' : $m[1];
+                }
+                $requested_url = preg_replace('#^/#', '', $requested_url);
+                if ($requested_url !== '') {
+                    $requested_url = '/' . $requested_url;
+                } else {
+                    $requested_url = '/';
                 }
                 
                 // tcdsservieces.com

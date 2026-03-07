@@ -11,9 +11,7 @@ ENV APACHE_DOCUMENT_ROOT /var/www/html
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
     && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
 
-# Route /api/v1/* to v1/index.php (PATH_INFO for routing)
-# Context = repo root (v1 + docker)
-COPY docker/apache-api.conf /etc/apache2/conf-available/api.conf
-RUN a2enconf api
+# VirtualHost with Alias /api/v1 -> /var/www/html/v1 (must be in VHost to work)
+COPY docker/000-default.conf /etc/apache2/sites-available/000-default.conf
 
 EXPOSE 80

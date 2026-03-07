@@ -8,7 +8,7 @@ services:
     image: mysql:8.0
     environment:
       MYSQL_ROOT_PASSWORD: cms_secret
-      MYSQL_DATABASE: cms
+      MYSQL_DATABASE: abhinavmep_db
       MYSQL_USER: cms
       MYSQL_PASSWORD: cms_secret
     ports:
@@ -45,7 +45,7 @@ services:
       DB_HOST: db
       DB_USER: root
       DB_PASSWORD: cms_secret
-      DB_DATABASE: cms
+      DB_DATABASE: abhinavmep_db
       API_BASE_PATH: /var/www/html/v1
     volumes:
       - ..:/var/www/html

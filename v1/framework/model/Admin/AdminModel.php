@@ -31,6 +31,17 @@ class AdminModelApplication
         // 
     }
 
+    /** Return false if DB connection failed; sets $this->res and returns true otherwise */
+    private function ensureConnection()
+    {
+        if (!$this->con instanceof \PDO) {
+            $this->res->status = false;
+            $this->res->message = 'Database connection failed';
+            return false;
+        }
+        return true;
+    }
+
     public function getUserById($id = null)
     {
         // echo json_encode($_SESSION["USER_ID"]);die;
@@ -451,50 +462,77 @@ class AdminModelApplication
 
     public function getUserData($data)
     {
+        if (!$this->ensureConnection()) {
+            return $this->res;
+        }
 
+        if ($data === null || !is_object($data)) {
+            $this->res->status = false;
+            $this->res->message = 'Invalid request body';
+            return $this->res;
+        }
 
-        // $status = $data->status;
+        // Accept both "username" and "email" as login identifier
+        $username = '';
+        if (!empty($data->username)) {
+            $username = trim((string) $data->username);
+        } elseif (!empty($data->email)) {
+            $username = trim((string) $data->email);
+        }
+        $password = isset($data->password) ? trim((string) $data->password) : '';
+        if ($username === '' || $password === '') {
+            $this->res->status = false;
+            $this->res->message = 'Username and password are required';
+            return $this->res;
+        }
 
-        $username = $data->username;
-        $password = $data->password;
-        $sql = "select * from users where ( status=1 and  (user_username='$username' or user_email='$username' or user_phone='$username') and user_password='$password')";
-        // echo json_encode($this->con);die;
+        // Find user by username/email/phone; trim DB values so trailing spaces don't break match
+        $sql = "SELECT * FROM users WHERE status = 1 AND (TRIM(user_username) = ? OR TRIM(user_email) = ? OR TRIM(user_phone) = ?) LIMIT 1";
         $result = $this->con->prepare($sql);
 
-        if ($result->execute()) {
-            $number_of_rows = $result->rowCount();
-
-            // var_dump($number_of_rows);die;
-            if ($number_of_rows > 0) {
-                $obj = (object) [];
-                $row = $result->fetch();
-                // var_dump($row);die;
-                $user_id = $row['user_id'];
-                $obj->user_id = $row['user_id'];
-                $obj->user_name = $row['user_name'];
-                $obj->user_email = $row['user_email'];
-                $obj->user_phone = $row['user_phone'];
-                $obj->user_address = $row['user_address'];
-                $obj->user_company_name = $row['user_company_name'];
-                $obj->status = $row['status'];
-                $obj->user_role = getUserRole($row['user_role']);
-
-                $this->res->user_data = $obj;
-
-                $helperObj = new helper();
-                $this->res->user_data->user_token = $helperObj->setUser($this->res, $user_id);
-                // echo json_encode($this->res);die;
-                // var_dump($res);die;
-                $this->res->status = true;
-
-                // var_dump($res);die;
-
-            } else {
-                $this->res->status = false;
-            }
-        } else { //invalid username or password
+        if (!$result->execute([$username, $username, $username])) {
             $this->res->status = false;
+            $this->res->message = 'Database error';
+            return $this->res;
         }
+
+        $row = $result->fetch(\PDO::FETCH_ASSOC);
+        if (!$row) {
+            $this->res->status = false;
+            $this->res->message = 'Invalid Username or Password';
+            return $this->res;
+        }
+
+        $storedPassword = isset($row['user_password']) ? trim((string) $row['user_password']) : '';
+        $passwordValid = false;
+        if (strlen($storedPassword) >= 60 && (strpos($storedPassword, '$2y$') === 0 || strpos($storedPassword, '$2a$') === 0)) {
+            $passwordValid = password_verify($password, $storedPassword);
+        } else {
+            $passwordValid = ($password === $storedPassword);
+        }
+
+        if (!$passwordValid) {
+            $this->res->status = false;
+            $this->res->message = 'Invalid Username or Password';
+            return $this->res;
+        }
+
+        $user_id = $row['user_id'];
+        $obj = (object) [];
+        $obj->user_id = $row['user_id'];
+        $obj->user_name = $row['user_name'];
+        $obj->user_email = $row['user_email'];
+        $obj->user_phone = $row['user_phone'];
+        $obj->user_address = $row['user_address'];
+        $obj->user_company_name = $row['user_company_name'];
+        $obj->status = $row['status'];
+        $obj->user_role = getUserRole($row['user_role']);
+
+        $this->res->user_data = $obj;
+
+        $helperObj = new helper();
+        $this->res->user_data->user_token = $helperObj->setUser($this->res, $user_id);
+        $this->res->status = true;
 
         return $this->res;
     }

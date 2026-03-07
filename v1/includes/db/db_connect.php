@@ -1,5 +1,5 @@
 <?php
-    // include 'db_config.php';
+if (!class_exists('DB_CONNECT')) {
 
 class DB_CONNECT {
 
@@ -12,14 +12,14 @@ class DB_CONNECT {
     }
 
     function __destruct() {
-        
     }
 
     public function connect() {
         try {
-            $this->con = new PDO($this->server,DB_USER,DB_PASSWORD, $this->options);
+            $this->con = new PDO($this->server, DB_USER, DB_PASSWORD, $this->options);
         } catch (PDOException $e) {
-            return ["status"=>"false","message"=>"Cant connect to Database"];
+            $this->con = null;
+            return null;
         }
         return $this->con;
     }
@@ -27,7 +27,7 @@ class DB_CONNECT {
     function close() {
         $this->con = null;
     }
-
 }
 
+}
 ?>
